@@ -1,218 +1,153 @@
-# 📈 Stock Price Prediction System
+# 🔮 MarketOracle AI
 
-A **multi-signal, uncertainty-aware stock price forecasting system** built with PyTorch. Combines LSTM (with MC Dropout), Temporal Transformer, and an Ensemble meta-learner — with FinBERT sentiment analysis, SHAP explainability, and an interactive Streamlit dashboard.
+**Universal Market Intelligence — Predict anything. Understand everything.**
+
+MarketOracle AI is an AI-powered market prediction and education system built with PyTorch, Streamlit, and Plotly. It supports **any tradeable asset** — stocks, crypto, ETFs, commodities, forex, and indices — and provides beginner-friendly explanations alongside expert-level analysis.
 
 ---
 
-## 🏗️ Architecture
+## ✨ Features
+
+| Feature | Description |
+|---------|-------------|
+| **Universal Asset Support** | Predict any asset with a Yahoo Finance ticker — Indian/US stocks, BTC, Gold, EUR/USD, NIFTY, SPY... |
+| **Ensemble AI Models** | LSTM + Temporal Transformer + Ensemble MLP with MC Dropout uncertainty estimation |
+| **Beginner / Expert Mode** | Toggle between plain English explanations and full technical detail |
+| **AI Chatbot** | Ask questions about markets, predictions, and 40+ financial terms |
+| **Live News Feed** | Scrolling news ticker with real-time sentiment analysis |
+| **Asset DNA Radar** | Unique visual fingerprint showing volatility, momentum, trend, fear link, news sensitivity, liquidity |
+| **Market Regime Detection** | Automatically classifies Bull / Bear / Sideways conditions |
+| **Risk Score Card** | 0-100 risk assessment based on VIX, regime, volatility, and signal |
+| **Portfolio Simulator** | What-if tool — add up to 5 assets, set allocations, see projected returns |
+| **Prediction History** | Tracks all predictions with 7-day outcome verification |
+| **Global Market Pulse** | Live dashboard for 9 major indices (NIFTY, S&P 500, Gold, VIX...) |
+| **SHAP Explainability** | See exactly which factors drove each prediction |
+
+---
+
+## 📁 Project Structure
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    DATA PIPELINE                         │
-│  yfinance OHLCV ─► Technical Indicators (RSI, MACD,     │
-│  Bollinger, EMA, ATR) ─► FinBERT Sentiment ─► VIX      │
-└──────────────────────┬──────────────────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────────────────┐
-│               FEATURE ENGINEERING                        │
-│  MinMaxScaler (train-only fit) ─► 60-day sequences      │
-│  ─► 80/10/10 chronological split ─► PyTorch tensors     │
-└──────────────────────┬──────────────────────────────────┘
-                       │
-              ┌────────┴────────┐
-              ▼                 ▼
-     ┌────────────────┐ ┌──────────────────┐
-     │  LSTM Model    │ │  Transformer     │
-     │  (MC Dropout)  │ │  (Positional Enc)│
-     │  2-layer, h=128│ │  d=64, nhead=4   │
-     └───────┬────────┘ └────────┬─────────┘
-             │                   │
-             └─────────┬─────────┘
-                       ▼
-              ┌────────────────┐
-              │  Ensemble MLP  │
-              │  Meta-Learner  │
-              └───────┬────────┘
-                      │
-         ┌────────────┼────────────┐
-         ▼            ▼            ▼
-   Prediction    Confidence    SHAP Values
-   + 95% CI      Score        (Explainability)
+AI_project/
+├── app.py                  # Main Streamlit dashboard
+├── asset_resolver.py       # Universal asset detection & DNA radar
+├── regime_detector.py      # Bull/Bear/Sideways classifier & risk score
+├── news_fetcher.py         # Live news with sentiment (NewsAPI/RSS/yfinance)
+├── chatbot.py              # AI chatbot (rule-based + optional Claude API)
+├── market_knowledge.json   # 40+ financial term explanations
+├── portfolio_simulator.py  # What-if portfolio analysis tool
+├── translations.py         # Plain English translation layer
+├── prediction_history.py   # Persistent prediction logging & outcome tracking
+├── data_pipeline.py        # Data fetching, indicators, sentiment, MFI
+├── feature_engineering.py  # Scaling & sequence generation
+├── models.py               # LSTM, Transformer, Ensemble architectures
+├── train.py                # Model training script
+├── inference.py            # Prediction & uncertainty estimation
+├── explainability.py       # SHAP feature attribution
+├── requirements.txt        # Python dependencies
+└── checkpoints/            # Saved model weights (created after training)
 ```
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Clone & Navigate
+### 1. Clone & Install
 
 ```bash
-cd "Ai project"
-```
+git clone https://github.com/your-repo/AI_project.git
+cd AI_project
 
-### 2. Create Virtual Environment (recommended)
-
-```bash
+# Create virtual environment
 python -m venv venv
 
-# Windows
+# Activate (Windows)
 venv\Scripts\activate
 
-# macOS/Linux
+# Activate (macOS/Linux)
 source venv/bin/activate
-```
 
-### 3. Install Dependencies
-
-```bash
+# Install dependencies
 pip install -r requirements.txt
+
+# Download TextBlob corpora (for news sentiment)
+python -m textblob.download_corpora
 ```
 
-### 4. (Optional) Get a Free NewsAPI Key
-
-1. Go to [https://newsapi.org/register](https://newsapi.org/register)
-2. Sign up for a **free** account
-3. Copy your API key
-4. Set it as an environment variable:
-
-```bash
-# Windows (PowerShell)
-$env:NEWSAPI_KEY = "your_api_key_here"
-
-# macOS/Linux
-export NEWSAPI_KEY="your_api_key_here"
-```
-
-> **Note:** The system works without a NewsAPI key — it will use mock sentiment scores instead.
-
-### 5. Train the Models
+### 2. Train Models (First Time Only)
 
 ```bash
 python train.py
 ```
 
-This will:
-- Fetch 3 years of data for AAPL
-- Compute all technical indicators
-- Train the LSTM and Transformer models (with early stopping)
-- Train the Ensemble meta-learner
-- Save checkpoints to `checkpoints/` directory
-- Print RMSE and MAE for all models
+This trains the LSTM, Transformer, and Ensemble models on historical data. Checkpoints are saved to `checkpoints/`.
 
-⏱️ Training takes **5–15 minutes** depending on your hardware (GPU accelerated if available).
-
-### 6. Launch the Dashboard
+### 3. Run the Dashboard
 
 ```bash
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
-Open your browser to `http://localhost:8501` and:
-1. Enter a stock ticker (default: `AAPL`)
-2. Click **Run Prediction**
-3. View the forecast, confidence intervals, SHAP explanations, and model comparison
+Open `http://localhost:8501` in your browser.
 
 ---
 
-## 📁 Project Structure
+## 🔧 Configuration
 
-| File | Description |
-|------|-------------|
-| `data_pipeline.py` | Fetches OHLCV, computes indicators, FinBERT sentiment, VIX |
-| `feature_engineering.py` | Scaling, sequencing, train/val/test split |
-| `models.py` | LSTM (MC Dropout), Temporal Transformer, Ensemble MLP |
-| `train.py` | Training loop with early stopping & checkpointing |
-| `inference.py` | MC Dropout uncertainty estimation & multi-step forecasting |
-| `explainability.py` | SHAP values computation & Plotly bar chart |
-| `app.py` | Streamlit interactive dashboard |
-| `requirements.txt` | Pinned Python dependencies |
+### API Keys (Optional)
 
----
+| Key | Purpose | How to Get |
+|-----|---------|------------|
+| **NewsAPI** | Live news headlines | Free at [newsapi.org](https://newsapi.org) |
+| **Anthropic** | AI chatbot (Claude) | [console.anthropic.com](https://console.anthropic.com) |
 
-## 🔧 Key Features
+Enter keys in the sidebar, or set as environment variables:
 
-### Multi-Signal Input
-- **OHLCV** data from Yahoo Finance
-- **Technical Indicators**: RSI(14), MACD, Bollinger Bands, EMA(20/50), ATR
-- **Sentiment Analysis**: FinBERT (ProsusAI/finbert) on financial news
-- **Macro Indicator**: VIX (CBOE Volatility Index)
-
-### Uncertainty Estimation
-- **Monte Carlo Dropout**: 100 stochastic forward passes through LSTM
-- **95% Confidence Intervals**: mean ± 1.96 × std
-- **Confidence Score**: 1 − normalised standard deviation
-
-### Explainability
-- **SHAP GradientExplainer** for feature attribution
-- Interactive Plotly bar chart showing which features drove the prediction
-
-### Ensemble Architecture
-- LSTM and Transformer trained independently
-- 2-layer MLP meta-learner combines both predictions
-- Early stopping (patience=10) on validation loss
-
----
-
-## 📊 Dashboard Sections
-
-1. **Price Chart** — Historical close + 7-day dashed forecast line + shaded 95% confidence band
-2. **Signal Cards** — Sentiment (green/red/grey), Model Confidence %, Trend Signal (BUY/HOLD/SELL)
-3. **SHAP Explanation** — "Why did the model predict this?" with per-feature bar chart
-4. **Model Comparison** — Side-by-side table of LSTM, Transformer, and Ensemble predictions
-
----
-
-## ⚠️ Edge Cases Handled
-
-- **Missing data**: Forward-fill + NaN drop in the pipeline
-- **API failures**: Graceful fallback to mock sentiment scores
-- **No checkpoints**: Dashboard warns but still runs with untrained weights
-- **Empty headlines**: Falls back to neutral sentiment
-- **GPU/CPU**: Automatically detects and uses CUDA if available
-
----
-
-## 🛠️ Customisation
-
-### Change Default Ticker
-Edit the `CONFIG` dict in `train.py`:
-```python
-CONFIG = {
-    "ticker": "AAPL",  # Change to any Yahoo Finance ticker
-    ...
-}
+```bash
+set NEWSAPI_KEY=your_key_here
+set ANTHROPIC_API_KEY=your_key_here
 ```
 
-### Adjust Hyperparameters
-Modify `CONFIG` in `train.py`:
-```python
-CONFIG = {
-    "seq_length": 60,    # Lookback window
-    "batch_size": 64,
-    "lr": 1e-3,
-    "epochs": 100,
-    "patience": 10,      # Early stopping patience
-}
-```
-
-### Use a Different Sentiment Model
-Replace the model name in `data_pipeline.py`:
-```python
-model_name = "ProsusAI/finbert"  # Change to any HuggingFace classifier
-```
+> **Note:** Both keys are optional. The system works fully without them using RSS news feeds and a built-in rule-based chatbot.
 
 ---
 
-## 📋 Requirements
+## 📊 Supported Asset Types
 
-- Python 3.10+
-- PyTorch 2.x
-- ~4 GB RAM minimum (8 GB recommended)
-- Internet connection for data fetching
+| Type | Example Tickers | Notes |
+|------|----------------|-------|
+| 🇮🇳 Indian Stocks | `RELIANCE.NS`, `TCS.NS`, `INFY.NS`, `HDFCBANK.NS` | NSE-listed |
+| 🇺🇸 US Stocks | `AAPL`, `TSLA`, `NVDA`, `MSFT`, `GOOGL` | NYSE/NASDAQ |
+| 📦 ETFs | `SPY`, `QQQ`, `NIFTYBEES.NS`, `GLD` | Exchange-traded funds |
+| ₿ Crypto | `BTC-USD`, `ETH-USD`, `BNB-USD` | 24/7 trading |
+| 🪙 Commodities | `GC=F` (Gold), `CL=F` (Oil), `SI=F` (Silver) | Futures contracts |
+| 💱 Forex | `USDINR=X`, `EURUSD=X`, `GBPUSD=X` | Currency pairs |
+| 📈 Indices | `^NSEI`, `^BSESN`, `^GSPC`, `^IXIC` | Market indices |
 
 ---
 
-## ⚖️ Disclaimer
+## 🧠 How It Works
 
-This system is for **educational and research purposes only**. It is NOT financial advice. Stock markets are inherently unpredictable, and no model can guarantee future performance. Always do your own research before making investment decisions.
+1. **Data Pipeline** — Fetches OHLCV data, computes 10+ technical indicators (RSI, MACD, Bollinger Bands, EMA, ATR, MFI), retrieves news sentiment via FinBERT, and pulls VIX fear index data.
+
+2. **Feature Engineering** — Normalizes features using MinMaxScaler and creates 60-day sliding window sequences for the neural networks.
+
+3. **Ensemble Prediction** — Runs LSTM (with MC Dropout for uncertainty) and Temporal Transformer independently, then combines predictions through an Ensemble MLP.
+
+4. **7-Day Forecast** — Iteratively predicts the next 7 business days with confidence intervals.
+
+5. **Explainability** — SHAP (GradientExplainer) attributes prediction influence to each input feature.
+
+6. **Regime Detection** — Classifies market conditions using EMA crossovers, ADX, VIX, and recent returns.
+
+---
+
+## ⚠️ Disclaimer
+
+**MarketOracle AI is for educational and research purposes only.** This system does not constitute financial advice. Do not make real investment decisions based solely on these predictions. Always consult a qualified financial advisor and do your own research before investing.
+
+---
+
+## 📝 License
+
+This project is for academic use.

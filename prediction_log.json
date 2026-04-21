@@ -1,0 +1,70 @@
+[
+  {
+    "id": "9f37c78b-24ac-4cd1-b291-78b02780272e",
+    "date": "2026-04-21",
+    "ticker": "AAPL",
+    "signal": "SELL",
+    "predicted_price": 229.98,
+    "actual_price_at_time": 273.05,
+    "confidence": 92.3,
+    "top_reasons": [
+      "Closing Price is pushing the price up",
+      "Market Fear Level is pulling the price down",
+      "Trend Direction is pushing the price up"
+    ],
+    "outcome": null,
+    "outcome_date": null,
+    "outcome_return_pct": null
+  },
+  {
+    "id": "08758bdc-e4f4-4eb0-a65a-5d7be8ac2854",
+    "date": "2026-04-21",
+    "ticker": "AAPL",
+    "signal": "SELL",
+    "predicted_price": 230.01,
+    "actual_price_at_time": 273.05,
+    "confidence": 92.6,
+    "top_reasons": [
+      "Closing Price is pushing the price up",
+      "Market Fear Level is pulling the price down",
+      "Trend Direction is pushing the price up"
+    ],
+    "outcome": null,
+    "outcome_date": null,
+    "outcome_return_pct": null
+  },
+  {
+    "id": "d4d042da-53a9-483c-b088-47d9d3ba5e62",
+    "date": "2026-04-21",
+    "ticker": "AAPL",
+    "signal": "SELL",
+    "predicted_price": 201.34,
+    "actual_price_at_time": 270.48,
+    "confidence": 93.5,
+    "top_reasons": [
+      "Closing Price is pushing the price up",
+      "Market Fear Level is pulling the price down",
+      "Trend Direction is pushing the price up"
+    ],
+    "outcome": null,
+    "outcome_date": null,
+    "outcome_return_pct": null
+  },
+  {
+    "id": "85b9d261-f968-417d-9aef-1eaddec9d5b3",
+    "date": "2026-04-21",
+    "ticker": "RELIANCE.NS",
+    "signal": "SELL",
+    "predicted_price": 1287.61,
+    "actual_price_at_time": 1353.3,
+    "confidence": 93.2,
+    "top_reasons": [
+      "Closing Price is pushing the price up",
+      "Market Fear Level is pulling the price down",
+      "Trend Direction is pushing the price up"
+    ],
+    "outcome": null,
+    "outcome_date": null,
+    "outcome_return_pct": null
+  }
+]

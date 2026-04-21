@@ -5,6 +5,8 @@ STEP 1 — DATA PIPELINE
 Fetches OHLCV data, computes technical indicators, retrieves
 news sentiment via FinBERT, fetches VIX, and merges everything
 into a single clean DataFrame.
+Supports all asset classes: Stocks, ETFs, Crypto, Commodities,
+Forex, and Indices.
 ============================================================
 """
 
@@ -28,14 +30,15 @@ warnings.filterwarnings("ignore")
 # 1.1  FETCH OHLCV DATA
 # ============================================================
 
-def fetch_ohlcv(ticker: str, period: str = "3y") -> pd.DataFrame:
+def fetch_ohlcv(ticker: str, period: str = "3y", asset_class: str = "Stock") -> pd.DataFrame:
     """
     Download daily OHLCV data from Yahoo Finance.
 
     Parameters
     ----------
-    ticker : str   — Yahoo Finance ticker symbol (e.g. "AAPL")
-    period : str   — lookback period, default 3 years
+    ticker      : str   — Yahoo Finance ticker symbol (e.g. "AAPL")
+    period      : str   — lookback period, default 3 years
+    asset_class : str   — asset class for interval adjustment
 
     Returns
     -------
@@ -43,14 +46,35 @@ def fetch_ohlcv(ticker: str, period: str = "3y") -> pd.DataFrame:
     """
     print(f"[DATA] Fetching OHLCV for {ticker} (period={period}) ...")
     try:
-        df = yf.download(ticker, period=period, progress=False, auto_adjust=True)
+        # Crypto can use daily interval for 3y period
+        interval = "1d"
+
+        df = yf.download(ticker, period=period, interval=interval, progress=False, auto_adjust=True)
         if df.empty:
             raise ValueError(f"No data returned for ticker '{ticker}'.")
         # Flatten multi-level columns if present (yfinance >= 0.2.x)
         if isinstance(df.columns, pd.MultiIndex):
             df.columns = df.columns.get_level_values(0)
-        # Keep only required columns
-        df = df[["Open", "High", "Low", "Close", "Volume"]].copy()
+
+        # Keep only required columns — handle missing columns gracefully
+        required = ["Open", "High", "Low", "Close", "Volume"]
+        available = [c for c in required if c in df.columns]
+        df = df[available].copy()
+
+        # Some assets (forex, indices) may have 0 volume — fill with 1
+        if "Volume" in df.columns:
+            df["Volume"] = df["Volume"].replace(0, 1)
+        else:
+            df["Volume"] = 1
+
+        # Ensure all OHLC columns exist
+        for col in ["Open", "High", "Low", "Close"]:
+            if col not in df.columns:
+                if "Close" in df.columns:
+                    df[col] = df["Close"]
+                else:
+                    raise ValueError(f"Missing critical column '{col}' for {ticker}.")
+
         df.index = pd.to_datetime(df.index)
         df.sort_index(inplace=True)
         print(f"[DATA] Received {len(df)} rows  ({df.index[0].date()} -> {df.index[-1].date()})")
@@ -144,15 +168,23 @@ def fetch_news_sentiment(
     ticker: str,
     api_key: Optional[str] = None,
     days_back: int = 30,
+    asset_class: str = "Stock",
 ) -> pd.DataFrame:
     """
     Fetch recent headlines via NewsAPI → FinBERT sentiment.
     Falls back to mock sentiment if API key is unavailable.
 
+    For Forex/Indices: skips sentiment, returns neutral.
+
     Returns
     -------
     pd.DataFrame indexed by date with column 'Sentiment'.
     """
+    # Skip sentiment for certain asset classes
+    if asset_class in ("Forex", "Index"):
+        print(f"[SENTIMENT] Skipping sentiment for {asset_class} — using neutral scores.")
+        return _mock_sentiment(days_back)
+
     api_key = api_key or os.getenv("NEWSAPI_KEY")
 
     if api_key:
@@ -254,7 +286,40 @@ def fetch_vix(period: str = "3y") -> pd.DataFrame:
 
 
 # ============================================================
-# 1.5  BUILD & MERGE FULL DATASET
+# 1.5  COMPUTE MONEY FLOW INDEX (MFI)
+# ============================================================
+
+def compute_money_flow(df: pd.DataFrame) -> pd.Series:
+    """
+    Calculate the Money Flow Index (MFI) — a volume-weighted RSI.
+
+    MFI above 80 = overbought (institutional selling possible)
+    MFI below 20 = oversold (institutional accumulation possible)
+
+    Parameters
+    ----------
+    df : DataFrame with High, Low, Close, Volume columns
+
+    Returns
+    -------
+    pd.Series with MFI values
+    """
+    try:
+        mfi = ta.volume.MFIIndicator(
+            high=df["High"].astype(float),
+            low=df["Low"].astype(float),
+            close=df["Close"].astype(float),
+            volume=df["Volume"].astype(float),
+            window=14,
+        )
+        return mfi.money_flow_index()
+    except Exception as e:
+        print(f"[DATA] MFI computation failed: {e}. Returning neutral values.")
+        return pd.Series(50.0, index=df.index, name="MFI")
+
+
+# ============================================================
+# 1.6  BUILD & MERGE FULL DATASET
 # ============================================================
 
 def build_dataset(
@@ -263,32 +328,41 @@ def build_dataset(
     newsapi_key: Optional[str] = None,
     save_csv: bool = True,
     csv_path: Optional[str] = None,
+    asset_class: str = "Stock",
 ) -> pd.DataFrame:
     """
-    End-to-end pipeline: fetch OHLCV → indicators → sentiment → VIX → merge.
+    End-to-end pipeline: fetch OHLCV → indicators → sentiment → VIX → MFI → merge.
+    Adjusts behavior based on asset class.
     """
     # 1. OHLCV
-    df = fetch_ohlcv(ticker, period=period)
+    df = fetch_ohlcv(ticker, period=period, asset_class=asset_class)
 
     # 2. Technical indicators
     df = compute_technical_indicators(df)
 
-    # 3. Sentiment
-    sent_df = fetch_news_sentiment(ticker, api_key=newsapi_key)
+    # 3. Sentiment (skip for forex/indices)
+    sent_df = fetch_news_sentiment(
+        ticker, api_key=newsapi_key, asset_class=asset_class,
+    )
 
     # 4. VIX
     vix_df = fetch_vix(period=period)
 
-    # 5. Merge on date index
+    # 5. Money Flow Index
+    df["MFI"] = compute_money_flow(df)
+
+    # 6. Merge on date index
     print("[DATA] Merging all signals ...")
     df = df.join(sent_df, how="left")
     df = df.join(vix_df, how="left")
 
-    # 6. Forward-fill missing values
+    # 7. Forward-fill missing values
     df.ffill(inplace=True)
     # Fill remaining NaNs for Sentiment with 0 (Neutral)
     if "Sentiment" in df.columns:
         df["Sentiment"] = df["Sentiment"].fillna(0.0)
+    if "MFI" in df.columns:
+        df["MFI"] = df["MFI"].fillna(50.0)
     # Backward fill any remaining indicators that might be NaN at the start
     df.bfill(inplace=True)
     # Drop any rows that still have NaNs
@@ -297,10 +371,10 @@ def build_dataset(
     print(f"[DATA] Final dataset: {df.shape[0]} rows × {df.shape[1]} columns")
     print(f"[DATA] Columns: {list(df.columns)}")
 
-    # 7. Save to CSV
+    # 8. Save to CSV
     if save_csv:
         if csv_path is None:
-            safe_ticker = ticker.replace(".", "_").replace("^", "")
+            safe_ticker = ticker.replace(".", "_").replace("^", "").replace("=", "")
             csv_path = f"{safe_ticker}_dataset.csv"
         df.to_csv(csv_path)
         print(f"[DATA] Saved to {csv_path}")
